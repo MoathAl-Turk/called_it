@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Called It</title>
+    <meta name="description" content="Predict what your friends will say. Whoever is the most predictable does the challenge.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Both fonts support English and Arabic -->
+    <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+    <a class="logo" href="#">Called it</a>
+    <div class="account" id="account"></div>
+</header>
+
+<p class="notice" id="test-notice" hidden>Test mode: games are saved only in this browser. Add your Firebase config to turn on Google sign-in.</p>
+
+<main id="page"><p class="loading">Loading…</p></main>
+
+<p class="message" id="message" role="status" hidden></p>
+
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
