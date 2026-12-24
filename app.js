@@ -399,7 +399,7 @@ function gamesPage() {
     return el("div", { class: "by-the-lake" }, el("div", { class: "sign games" },
         el("h1", {}, "Your games"),
         addForm({
-            key: "new-game", label: "Name of the new game", placeholder: "Friday at Ali's",
+            key: "new-game", label: "Name of the new game", placeholder: "Input your challenge",
             button: "Start game", maxlength: 60, onadd: createGame
         }),
         list.length === 0
