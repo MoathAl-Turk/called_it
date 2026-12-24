@@ -303,6 +303,14 @@ legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
 .sample { flex: none; width: 54px; height: 40px; border-radius: 6px; }
 .switch { margin-bottom: 16px; }
 
+/* Looking at a picture */
+#preview { width: min(400px, calc(100vw - 32px)); }
+.preview-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+.preview-head h2 { margin: 6px 0; min-width: 0; overflow-wrap: anywhere; }
+.preview-head button { flex: none; }
+#preview-picture { display: block; width: min(100%, 300px); aspect-ratio: 1; margin: 0 auto 18px; border-radius: 50%; object-fit: cover; }
+#preview .dialog-buttons { flex-wrap: wrap; gap: 4px 12px; }
+
 /* Moving and zooming a picture */
 #crop { width: min(348px, calc(100vw - 32px)); }
 #crop-view { display: block; width: 100%; aspect-ratio: 1; border-radius: 6px; cursor: grab; touch-action: none; }
