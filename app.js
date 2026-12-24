@@ -5,7 +5,7 @@ const testMode = firebaseConfig.apiKey.startsWith("PASTE");
 
 let store = null;        // saves and loads games (Firebase, or this browser in test mode)
 let user = null;         // who is signed in
-let games = null;        // this user's games (null = still loading)
+let games = null;        // this user's challenges, each one is its own game (null = still loading)
 let lastPoints = {};     // used to animate only the newest point
 
 const page = document.getElementById("page");
@@ -90,7 +90,7 @@ async function firebaseStore() {
                     console.error(error);
                     games = games || [];
                     render();
-                    showMessage("Couldn't load your games. Check that the Firestore rules are published.");
+                    showMessage("Couldn't load your challenges. Check that the Firestore rules are published.");
                 });
             });
         },
@@ -180,7 +180,9 @@ async function signIn() {
 
 function couldNotSave(error) {
     console.error(error);
-    showMessage("That change wasn't saved. Check your connection and try again.");
+    showMessage(error.code === "permission-denied"
+        ? "Firebase refused that change. Check that the newest Firestore rules are published."
+        : "That change wasn't saved. Check your connection and try again.");
 }
 
 function save(gameId, changes) {
@@ -205,7 +207,7 @@ function deleteGame(game) {
 }
 
 function addPerson(game, name) {
-    if (Object.keys(game.people).length >= 20) return showMessage("A game can have up to 20 people.");
+    if (Object.keys(game.people).length >= 20) return showMessage("A challenge can have up to 20 people.");
     save(game.id, { [`people.${newId()}`]: { name, addedAt: Date.now(), predictions: {} } });
 }
 
@@ -237,42 +239,30 @@ function leaders(game) {
     return { points, people: points > 0 ? people.filter(p => pointsOf(p) === points) : [] };
 }
 
-function addChallenge(game, text, lasts) {
-    if (Object.keys(game.challenges || {}).length >= 20) return showMessage("A game can have up to 20 challenges.");
-    save(game.id, { [`challenges.${newId()}`]: { text, lasts, who: "", startedAt: 0, doneAt: 0, addedAt: Date.now() } });
+// The timer is saved inside "challenges" because the Firestore rules already allow that name
+function timerOf(game) {
+    const { startedAt = 0, lasts = 0 } = game.challenges?.timer || {};
+    const endsAt = startedAt + lasts;
+    return { started: startedAt > 0, over: startedAt > 0 && Date.now() >= endsAt, endsAt };
 }
 
-function changeChallenge(game, challenge, changes) {
-    const paths = {};
-    for (const [key, value] of Object.entries(changes)) paths[`challenges.${challenge.id}.${key}`] = value;
-    save(game.id, paths);
+function startTimer(game, lasts) {
+    save(game.id, { "challenges.timer": { startedAt: Date.now(), lasts } });
 }
 
-// Starting the timer also locks in who does it, even if the points change later
-function startChallenge(game, challenge) {
-    const who = leaders(game).people.map(p => p.name).join(" & ");
-    if (!who) return showMessage("Someone needs at least one point before a challenge can start.");
-    changeChallenge(game, challenge, { who, startedAt: Date.now() });
+function stopTimer(game) {
+    if (!confirm("Stop the timer? The points stay, and you can start it again.")) return;
+    save(game.id, { "challenges.timer": null });
 }
 
-function finishChallenge(game, challenge) {
-    const who = challenge.who || leaders(game).people.map(p => p.name).join(" & ");
-    changeChallenge(game, challenge, { who, doneAt: Date.now() });
-}
-
-function removeChallenge(game, challenge) {
-    if (!confirm(`Delete the challenge "${challenge.text}"?`)) return;
-    save(game.id, { [`challenges.${challenge.id}`]: null });
-}
-
-// Games made with the first version had one challenge saved as text. Move it to the new list.
-const upgraded = new Set();
-function upgradeOldGame(game) {
-    if (!("challenge" in game) || upgraded.has(game.id)) return;
-    upgraded.add(game.id);
-    const changes = { challenge: null };
-    if (game.challenge) {
-        changes[`challenges.${newId()}`] = { text: game.challenge, lasts: 0, who: "", startedAt: 0, doneAt: 0, addedAt: Date.now() };
+// Same people and predictions, but everyone goes back to 0 points
+function playAgain(game) {
+    if (!confirm("Play again? Everyone goes back to 0 points.")) return;
+    const changes = { "challenges.timer": null };
+    for (const person of toList(game.people)) {
+        for (const prediction of toList(person.predictions)) {
+            changes[`people.${person.id}.predictions.${prediction.id}.hits`] = 0;
+        }
     }
     save(game.id, changes);
 }
@@ -281,15 +271,12 @@ function upgradeOldGame(game) {
 // ==========================================
 // TIME
 // ==========================================
-const TIME_UNITS = { minutes: 60e3, hours: 3600e3, days: 86400e3, weeks: 7 * 86400e3 };
-
-// 86400000 -> "1 day"
-function duration(ms) {
-    for (const [unit, size] of Object.entries(TIME_UNITS).reverse()) {
-        if (ms % size === 0) return plural(ms / size, unit.slice(0, -1));
-    }
-    return "";
-}
+const HOUR = 3600e3;
+const DAY = 24 * HOUR;
+const TIMES = [
+    ["1 hour", HOUR], ["3 hours", 3 * HOUR], ["1 day", DAY], ["2 days", 2 * DAY], ["3 days", 3 * DAY],
+    ["4 days", 4 * DAY], ["5 days", 5 * DAY], ["6 days", 6 * DAY], ["1 week", 7 * DAY], ["2 weeks", 14 * DAY]
+];
 
 // More than a day: "6 days 4 h". Less: "3:05:09"
 function countdown(ms) {
@@ -383,7 +370,7 @@ function welcomePage() {
     return el("div", { class: "by-the-lake" },
         el("div", { class: "sign welcome" },
             el("h1", {}, "You knew they were going to do that"),
-            el("p", {}, "Write down what each friend always does. Every time they do it, they get a point. Whoever has the most points does the challenges."),
+            el("p", {}, "Write down what each friend always does. Every time they do it, they get a point. Whoever has the most points does the challenge."),
             el("button", { type: "button", class: "big", onclick: signIn }, testMode ? "Try it in test mode" : "Sign in with Google")
         ),
         el("p", { class: "hint" }, "Tap the water to skip a stone")
@@ -392,37 +379,44 @@ function welcomePage() {
 
 
 // ==========================================
-// PAGE 2: LIST OF GAMES
+// PAGE 2: MAIN PAGE, ALL YOUR CHALLENGES
 // ==========================================
+function challengeStatus(game) {
+    const timer = timerOf(game);
+    if (!timer.started) return ["Not started"];
+    if (!timer.over) return [el("span", { class: "clock", "data-ends": timer.endsAt }, countdown(timer.endsAt - Date.now())), " left"];
+    const names = leaders(game).people.map(p => p.name).join(" & ");
+    return names ? ["Time's up: ", el("bdi", {}, names)] : ["Time's up"];
+}
+
 function gamesPage() {
     const list = [...games].sort((a, b) => b.createdAt - a.createdAt);
     return el("div", { class: "by-the-lake" }, el("div", { class: "sign games" },
-        el("h1", {}, "Your games"),
+        el("h1", {}, "What's the challenge?"),
+        el("p", {}, "Write it, add your friends, and predict what they'll do. Whoever gets the most points has to do the challenge."),
         addForm({
-            key: "new-game", label: "Name of the new game", placeholder: "Input your challenge",
-            button: "Start game", maxlength: 60, onadd: createGame
+            key: "new-game", label: "Your challenge", placeholder: "Input your challenge",
+            button: "Add challenge", maxlength: 60, onadd: createGame
         }),
-        list.length === 0
-            ? el("p", { class: "empty" }, "No games yet. Give your first one a name and start it.")
-            : el("ul", {}, ...list.map(game => {
-                const names = toList(game.people).map(p => p.name).join(", ");
-                return el("li", {},
-                    el("a", { href: "#" + game.id },
-                        el("strong", { dir: "auto" }, game.name),
-                        el("span", { dir: "auto" }, names || "Nobody added yet")),
-                    el("button", { type: "button", class: "quiet", "aria-label": `Delete ${game.name}`, onclick: () => deleteGame(game) }, "Delete")
-                );
-            }))
+        list.length === 0 ? null : el("ul", { "aria-label": "Your challenges" }, ...list.map(game =>
+            el("li", {},
+                el("a", { href: "#" + game.id },
+                    el("strong", { dir: "auto" }, game.name),
+                    el("span", { class: "status" }, ...challengeStatus(game))),
+                el("button", { type: "button", class: "quiet", "aria-label": `Delete ${game.name}`, onclick: () => deleteGame(game) }, "Delete")
+            )
+        ))
     ));
 }
 
 
 // ==========================================
-// PAGE 3: ONE GAME
+// PAGE 3: ONE CHALLENGE
 // ==========================================
-function personColumn(game, person, isTop) {
+function personColumn(game, person, timer, isTop) {
     const points = pointsOf(person);
     const gotPoint = person.id in lastPoints && points > lastPoints[person.id];
+    const playing = timer.started && !timer.over;   // points only count while the timer is running
     lastPoints[person.id] = points;
 
     return el("section", { class: isTop ? "person top-person" : "person" },
@@ -432,141 +426,110 @@ function personColumn(game, person, isTop) {
                 value: person.name, maxlength: 30, required: true,
                 onsave: (name) => save(game.id, { [`people.${person.id}.name`]: name })
             }),
-            el("button", { type: "button", class: "quiet", "aria-label": `Remove ${person.name}`, onclick: () => removePerson(game, person) }, "Remove")
+            timer.over ? null : el("button", { type: "button", class: "quiet", "aria-label": `Remove ${person.name}`, onclick: () => removePerson(game, person) }, "Remove")
         ),
-        el("div", { class: "score" },
-            tally(points, gotPoint),
-            el("span", {}, plural(points, "point"))
-        ),
+        timer.started || points > 0
+            ? el("div", { class: "score" }, tally(points, gotPoint), el("span", {}, plural(points, "point")))
+            : null,
         ...toList(person.predictions).map(prediction =>
-            el("div", { class: "prediction" },
+            el("div", { class: playing ? "prediction" : "prediction waiting" },
                 el("p", { dir: "auto" }, prediction.text),
                 el("div", { class: "actions" },
-                    el("button", {
+                    playing ? el("button", {
                         type: "button", class: "did", "data-key": "did-" + prediction.id,
                         onclick: () => changeHits(game, person, prediction, 1)
-                    }, "Did it"),
+                    }, "Did it") : null,
                     prediction.hits > 0 ? el("span", {}, prediction.hits === 1 ? "once" : `${prediction.hits} times`) : null,
-                    prediction.hits > 0 ? el("button", { type: "button", class: "quiet", "data-key": "undo-" + prediction.id, onclick: () => changeHits(game, person, prediction, -1) }, "Undo") : null,
-                    el("button", { type: "button", class: "quiet delete", onclick: () => removePrediction(game, person, prediction) }, "Delete")
+                    playing && prediction.hits > 0 ? el("button", { type: "button", class: "quiet", "data-key": "undo-" + prediction.id, onclick: () => changeHits(game, person, prediction, -1) }, "Undo") : null,
+                    timer.over ? null : el("button", { type: "button", class: "quiet delete", onclick: () => removePrediction(game, person, prediction) }, "Delete")
                 )
             )
         ),
-        addForm({
+        timer.over ? null : addForm({
             key: "predict-" + person.id, label: `What will ${person.name} do?`, placeholder: "What will they do?",
             button: "Add", maxlength: 120, onadd: (text) => addPrediction(game, person, text)
         })
     );
 }
 
-// The sentence that says who has to do the challenges right now
-function whoDoesIt(top, challengeCount) {
-    if (top.points === 0) return el("p", { class: "who" }, "Nobody has points yet");
+// Top right: choose a time, or see how much is left
+function timerBox(game, timer, peopleCount) {
+    if (timer.over) {
+        return el("div", { class: "timer" },
+            el("p", { class: "time" }, "Time's up"),
+            el("button", { type: "button", onclick: () => playAgain(game) }, "Play again"));
+    }
+    if (timer.started) {
+        const ends = new Date(timer.endsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        return el("div", { class: "timer" },
+            el("p", { class: "time clock", "data-ends": timer.endsAt }, countdown(timer.endsAt - Date.now())),
+            el("p", { class: "ends" }, `Ends ${ends}`),
+            el("button", { type: "button", class: "quiet", onclick: () => stopTimer(game) }, "Stop timer"));
+    }
+
+    const locked = peopleCount < 2;
+    const choice = el("select", { id: "time-choice", "data-key": "time-choice", "data-draft": "", disabled: locked },
+        ...TIMES.map(([name, ms]) => el("option", { value: ms, selected: ms === DAY }, name)));
+    return el("form", {
+        class: "timer",
+        onsubmit: (e) => { e.preventDefault(); startTimer(game, Number(choice.value)); }
+    },
+        el("label", { for: "time-choice" }, "Timer"),
+        el("div", { class: "timer-row" }, choice, el("button", { type: "submit", disabled: locked }, "Start")),
+        locked ? el("p", { class: "ends" }, peopleCount === 0 ? "Add 2 people first" : "Add 1 more person first") : null);
+}
+
+// One sentence that always says what to do next
+function nextStep(people, timer) {
+    if (timer.started) return "When someone does one of these, tap Did it to give them a point.";
+    if (people.length === 0) return "Add the friends who are playing.";
+    if (people.length === 1) return "Add one more friend.";
+    if (people.some(p => toList(p.predictions).length === 0)) return "Write what you think each friend will do.";
+    return "Ready? Choose a time and press Start.";
+}
+
+// Who has to do the challenge, now or at the end
+function whoDoesIt(top, over) {
+    if (top.points === 0) return over ? ["Nobody got a point, so nobody has to do it"] : ["Nobody has points yet"];
     const names = [];
     top.people.forEach((person, i) => {
         if (i > 0) names.push(i === top.people.length - 1 ? " and " : ", ");
         names.push(el("bdi", {}, person.name));
     });
-    const what = challengeCount === 2 ? "both challenges" : challengeCount > 2 ? `all ${challengeCount} challenges` : "the challenge";
-    const ending = top.people.length === 1
-        ? ` does ${what}, with ${plural(top.points, "point")}`
-        : ` are tied on ${plural(top.points, "point")}`;
-    return el("p", { class: "who" }, ...names, ending);
-}
-
-function challengeForm(game) {
-    const text = el("input", {
-        "data-key": "new-challenge", "data-draft": "", "aria-label": "New challenge", class: "challenge-text",
-        placeholder: "Write what you all agreed on", maxlength: 200, dir: "auto", autocomplete: "off"
-    });
-    const amount = el("input", {
-        "data-key": "new-challenge-amount", "data-draft": "", "aria-label": "How long",
-        type: "number", min: 1, max: 99, value: 1, required: ""
-    });
-    const unit = el("select", { "data-key": "new-challenge-unit", "data-draft": "", "aria-label": "Unit of time" },
-        ...Object.keys(TIME_UNITS).map(name => el("option", { value: name, selected: name === "days" }, name)),
-        el("option", { value: "none" }, "no time limit"));
-    unit.addEventListener("change", () => { amount.disabled = unit.value === "none"; });
-
-    return el("form", {
-        class: "challenge-form",
-        onsubmit: (e) => {
-            e.preventDefault();
-            const value = text.value.trim();
-            if (!value) return text.focus();
-            const lasts = unit.value === "none" ? 0 : Math.round(amount.value) * TIME_UNITS[unit.value];
-            text.value = "";
-            addChallenge(game, value, lasts);
-        }
-    }, text, el("div", { class: "how-long" }, amount, unit), el("button", { type: "submit" }, "Add challenge"));
-}
-
-function challengeItem(game, challenge) {
-    const endsAt = challenge.startedAt + challenge.lasts;
-    const running = challenge.startedAt > 0 && !challenge.doneAt;
-    const timeUp = running && endsAt <= Date.now();
-    const button = (text, onclick, quiet = true) => el("button", { type: "button", class: quiet ? "quiet" : "", onclick }, text);
-    const who = () => el("bdi", {}, challenge.who);
-
-    let status, actions;
-    if (challenge.doneAt) {
-        status = challenge.who ? ["Done by ", who()] : ["Done"];
-        actions = [button("Not done", () => changeChallenge(game, challenge, { doneAt: 0 }))];
-    } else if (timeUp) {
-        status = [el("strong", {}, "Time's up"), " for ", who()];
-        actions = [button("They did it", () => finishChallenge(game, challenge), false), button("Reset timer", () => changeChallenge(game, challenge, { who: "", startedAt: 0 }))];
-    } else if (running) {
-        const ends = new Date(endsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-        status = [who(), " has ", el("strong", { class: "clock", "data-ends": endsAt }, countdown(endsAt - Date.now())), ` left, until ${ends}`];
-        actions = [button("They did it", () => finishChallenge(game, challenge), false), button("Reset timer", () => changeChallenge(game, challenge, { who: "", startedAt: 0 }))];
-    } else if (challenge.lasts) {
-        status = [`${duration(challenge.lasts)} to do it`];
-        actions = [button("Start timer", () => startChallenge(game, challenge), false)];
-    } else {
-        status = ["No time limit"];
-        actions = [button("They did it", () => finishChallenge(game, challenge), false)];
-    }
-
-    return el("li", { class: challenge.doneAt ? "done" : timeUp ? "time-up" : "" },
-        el("div", {},
-            el("p", { class: "challenge-name", dir: "auto" }, challenge.text),
-            el("p", { class: "challenge-status" }, ...status)
-        ),
-        el("div", { class: "actions" }, ...actions, button("Delete", () => removeChallenge(game, challenge)))
-    );
+    const one = top.people.length === 1;
+    const points = plural(top.points, "point");
+    if (over) return [...names, one ? ` has to do it, with ${points}` : ` are tied on ${points}, so they all have to do it`];
+    return ["Right now: ", ...names, one ? ` has to do it, with ${points}` : ` are tied on ${points}`];
 }
 
 function gamePage(game) {
     const people = toList(game.people);
+    const timer = timerOf(game);
     const top = leaders(game);
-    // Unfinished challenges first
-    const challenges = toList(game.challenges).sort((a, b) => (a.doneAt > 0) - (b.doneAt > 0));
-    const unfinished = challenges.filter(c => !c.doneAt).length;
 
     return el("div", { class: "game" },
+        el("a", { class: "back", href: "#" }, "All challenges"),
         el("div", { class: "game-head" },
-            el("a", { href: "#" }, "All games"),
             editable("input", {
-                class: "game-name", "data-key": "game-name", "aria-label": "Game name",
+                class: "game-name", "data-key": "game-name", "aria-label": "The challenge",
                 value: game.name, maxlength: 60, required: true,
                 onsave: (name) => save(game.id, { name })
             }),
-            addForm({
-                key: "new-person", label: "Name of the person to add", placeholder: "Friend's name",
-                button: "Add person", maxlength: 30, onadd: (name) => addPerson(game, name)
-            })
+            timerBox(game, timer, people.length)
         ),
-        people.length === 0
-            ? el("p", { class: "empty" }, "Add the first person, then write the things you think they'll do.")
-            : el("div", { class: "people" }, ...people.map(p => personColumn(game, p, top.people.some(t => t.id === p.id)))),
-        el("div", { class: "who-bar" }, whoDoesIt(top, unfinished)),
-        el("section", { class: "challenges" },
-            el("h2", {}, "Challenges"),
-            challengeForm(game),
-            challenges.length === 0
-                ? el("p", { class: "none-yet" }, "No challenges yet. Add as many as you want, each with its own time.")
-                : el("ul", {}, ...challenges.map(c => challengeItem(game, c)))
-        )
+        timer.over
+            ? el("p", { class: "who result" }, ...whoDoesIt(top, true))
+            : el("div", { class: "next" },
+                el("p", {}, nextStep(people, timer)),
+                addForm({
+                    key: "new-person", label: "Friend's name", placeholder: "Friend's name",
+                    button: "Add person", maxlength: 30, onadd: (name) => addPerson(game, name)
+                })
+            ),
+        el("div", { class: "people" }, ...people.map(p => personColumn(game, p, timer, timer.started && top.people.some(t => t.id === p.id)))),
+        timer.started && !timer.over
+            ? el("div", { class: "who-bar" }, el("p", { class: "who" }, ...whoDoesIt(top, false)))
+            : null
     );
 }
 
@@ -604,19 +567,17 @@ function render() {
     ] : []));
 
     const game = user && games?.find(g => g.id === location.hash.slice(1));
-    if (game) upgradeOldGame(game);
     // The lake is for the first pages. Inside a game the background stays calm.
     const openingGame = user && !games && location.hash.length > 1;
     lake.show(!game && !openingGame);
     if (!user) page.replaceChildren(welcomePage());
-    else if (!games) page.replaceChildren(el("p", { class: "loading" }, "Loading your games…"));
+    else if (!games) page.replaceChildren(el("p", { class: "loading" }, "Loading your challenges…"));
     else if (game) page.replaceChildren(gamePage(game));
     else page.replaceChildren(gamesPage());
 
     // Put back what was being typed
     page.querySelectorAll("[data-draft]").forEach(input => {
         if (input.dataset.key in drafts) input.value = drafts[input.dataset.key];
-        if (input.tagName === "SELECT") input.dispatchEvent(new Event("change"));
     });
     const again = focusKey && page.querySelector(`[data-key="${focusKey}"]`);
     if (again) {
