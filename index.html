@@ -11,7 +11,7 @@
     <!-- Both fonts support English and Arabic -->
     <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
     <!-- Change the number after ?v= when you update a file, so browsers don't use the old one -->
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 
@@ -47,10 +47,22 @@
     </form>
 </dialog>
 
+<dialog id="crop" aria-labelledby="crop-title">
+    <form method="dialog">
+        <h2 id="crop-title">Move and zoom</h2>
+        <canvas id="crop-view" tabindex="0" role="img" aria-label="Picture preview. Drag it or use the arrow keys to move it."></canvas>
+        <label class="zoom">Zoom <input type="range" id="crop-zoom" min="1" max="4" step="0.01" value="1"></label>
+        <div class="dialog-buttons">
+            <button type="submit" value="save">Save picture</button>
+            <button type="submit" value="cancel" class="quiet">Cancel</button>
+        </div>
+    </form>
+</dialog>
+
 <p class="message" id="message" role="status" hidden></p>
 
 <script src="firebase-config.js"></script>
 <script src="lake.js?v=2"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
