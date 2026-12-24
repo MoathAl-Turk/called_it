@@ -216,29 +216,137 @@ function removePerson(game, person) {
     save(game.id, { [`people.${person.id}`]: null });
 }
 
-// Cuts the picture to a small square, so it fits in the database (about 10 KB instead of 5 MB)
-async function shrinkPicture(file) {
-    const SIZE = 192;
+// Opens the chosen picture, made smaller so moving it around is smooth
+async function openPicture(file) {
     const url = URL.createObjectURL(file);
     try {
         const image = new Image();
         image.src = url;
         await image.decode();
-        const side = Math.min(image.naturalWidth, image.naturalHeight);
-        const left = (image.naturalWidth - side) / 2;
-        const top = (image.naturalHeight - side) * 0.3;   // a bit above the middle, where faces usually are
+        const shrink = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = SIZE;
+        canvas.width = Math.max(1, Math.round(image.naturalWidth * shrink));
+        canvas.height = Math.max(1, Math.round(image.naturalHeight * shrink));
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, SIZE, SIZE);
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(image, left, top, side, side, 0, 0, SIZE, SIZE);
-        return canvas.toDataURL("image/jpeg", 0.82);
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        return canvas;
     } finally {
         URL.revokeObjectURL(url);
     }
 }
+
+// The window where you move and zoom the picture.
+// Gives back the small finished picture, or null if you press Cancel.
+const cropper = (() => {
+    const VIEW = 300;      // size of the preview
+    const CIRCLE = 250;    // size of the circle inside it
+    const SAVED = 192;     // size of the picture that is saved (about 10 KB)
+
+    const dialog = document.getElementById("crop");
+    const view = document.getElementById("crop-view");
+    const slider = document.getElementById("crop-zoom");
+    const ctx = view.getContext("2d");
+    const fingers = new Map();
+    let picture = null, zoom = 1, x = 0, y = 0;   // x, y = the point of the picture in the middle of the circle
+
+    view.width = view.height = VIEW * 2;          // double, so it looks sharp
+
+    const scale = () => CIRCLE / Math.min(picture.width, picture.height) * zoom;
+
+    function draw() {
+        // The picture must always fill the whole circle
+        const half = CIRCLE / 2 / scale();
+        x = Math.min(picture.width - half, Math.max(half, x));
+        y = Math.min(picture.height - half, Math.max(half, y));
+
+        const s = scale();
+        ctx.setTransform(2, 0, 0, 2, 0, 0);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, VIEW, VIEW);
+        ctx.drawImage(picture, VIEW / 2 - x * s, VIEW / 2 - y * s, picture.width * s, picture.height * s);
+
+        // Darken everything outside the circle
+        ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+        ctx.beginPath();
+        ctx.rect(0, 0, VIEW, VIEW);
+        ctx.arc(VIEW / 2, VIEW / 2, CIRCLE / 2, 0, Math.PI * 2, true);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(VIEW / 2, VIEW / 2, CIRCLE / 2, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+
+    function setZoom(value) {
+        zoom = Math.min(4, Math.max(1, value));
+        slider.value = zoom;
+        draw();
+    }
+
+    function move(dx, dy) {
+        x -= dx / scale();
+        y -= dy / scale();
+        draw();
+    }
+
+    const fingerDistance = () => {
+        const [a, b] = [...fingers.values()];
+        return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+
+    view.addEventListener("pointerdown", (e) => {
+        view.setPointerCapture(e.pointerId);
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    });
+    view.addEventListener("pointermove", (e) => {
+        const before = fingers.get(e.pointerId);
+        if (!before) return;
+        const oldDistance = fingers.size === 2 ? fingerDistance() : 0;
+        fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const size = view.clientWidth / VIEW;
+        move((e.clientX - before.x) / size / fingers.size, (e.clientY - before.y) / size / fingers.size);
+        if (oldDistance) setZoom(zoom * fingerDistance() / oldDistance);
+    });
+    for (const name of ["pointerup", "pointercancel"]) {
+        view.addEventListener(name, (e) => fingers.delete(e.pointerId));
+    }
+    view.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        setZoom(zoom * Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+    view.addEventListener("keydown", (e) => {
+        const step = { ArrowLeft: [10, 0], ArrowRight: [-10, 0], ArrowUp: [0, 10], ArrowDown: [0, -10] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        move(...step);
+    });
+    slider.addEventListener("input", () => setZoom(Number(slider.value)));
+
+    function finished() {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = SAVED;
+        const size = CIRCLE / scale();
+        const c = canvas.getContext("2d");
+        c.imageSmoothingQuality = "high";
+        c.drawImage(picture, x - size / 2, y - size / 2, size, size, 0, 0, SAVED, SAVED);
+        return canvas.toDataURL("image/jpeg", 0.85);
+    }
+
+    return (newPicture) => new Promise(resolve => {
+        picture = newPicture;
+        x = picture.width / 2;
+        y = picture.height / 2;
+        fingers.clear();
+        dialog.returnValue = "";
+        dialog.addEventListener("close", () => resolve(dialog.returnValue === "save" ? finished() : null), { once: true });
+        dialog.showModal();
+        setZoom(1);
+    });
+})();
 
 // Opens the "choose a file" window
 let fileInput;
@@ -248,7 +356,8 @@ function choosePicture(game, person) {
         const file = fileInput.files[0];
         if (!file) return;
         try {
-            save(game.id, { [`people.${person.id}.photo`]: await shrinkPicture(file) });
+            const picture = await cropper(await openPicture(file));
+            if (picture) save(game.id, { [`people.${person.id}.photo`]: picture });
         } catch (error) {
             console.warn(error);
             showMessage("That picture couldn't be opened. Try a JPG or PNG.");
@@ -389,18 +498,32 @@ function addForm({ key, label, placeholder, button, maxlength, onadd }) {
     }, input, el("button", { type: "submit" }, button));
 }
 
+function fitHeight(textarea) {
+    textarea.style.height = "auto";
+    textarea.style.height = textarea.scrollHeight + textarea.offsetHeight - textarea.clientHeight + "px";
+}
+
+function fitAll() {
+    page.querySelectorAll("textarea").forEach(fitHeight);
+}
+
+addEventListener("resize", fitAll);
+document.fonts.ready.then(fitAll);
+document.fonts.addEventListener("loadingdone", fitAll);
+
 // A text box that saves by itself shortly after you stop typing
-function editable(tag, { value, required, onsave, ...props }) {
-    const input = el(tag, { dir: "auto", autocomplete: "off", ...props });
+// It gets taller when the text is long, so you always see all of it.
+function editable({ value, required, onsave, ...props }) {
+    const input = el("textarea", { dir: "auto", autocomplete: "off", rows: 1, spellcheck: "false", ...props });
     input.value = value;
     let timer;
     const saveNow = () => {
         clearTimeout(timer);
-        const text = input.value.trim();
+        const text = input.value.replace(/\s+/g, " ").trim();
         if (text === value || (required && !text)) return;
         onsave(text);
     };
-    input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(saveNow, 600); });
+    input.addEventListener("input", () => { fitHeight(input); clearTimeout(timer); timer = setTimeout(saveNow, 600); });
     input.addEventListener("change", () => {
         if (required && !input.value.trim()) input.value = value;
         saveNow();
@@ -473,12 +596,14 @@ function personColumn(game, person, timer, isTop) {
                 "aria-label": `${person.photo ? "Change" : "Add"} picture of ${person.name}`, title: person.photo ? "Change picture" : "Add picture",
                 onclick: () => choosePicture(game, person)
             }, photo(person, "") ?? "Add picture"),
-            editable("input", {
-                class: "person-name", "data-key": "name-" + person.id, "aria-label": "Name",
-                value: person.name, maxlength: 30, required: true,
-                onsave: (name) => save(game.id, { [`people.${person.id}.name`]: name })
-            }),
-            timer.over ? null : el("button", { type: "button", class: "quiet", "aria-label": `Remove ${person.name}`, onclick: () => removePerson(game, person) }, "Remove")
+            el("div", { class: "person-title" },
+                editable({
+                    class: "person-name", "data-key": "name-" + person.id, "aria-label": "Name",
+                    value: person.name, maxlength: 60, required: true,
+                    onsave: (name) => save(game.id, { [`people.${person.id}.name`]: name })
+                }),
+                timer.over ? null : el("button", { type: "button", class: "quiet", "aria-label": `Remove ${person.name}`, onclick: () => removePerson(game, person) }, "Remove")
+            )
         ),
         timer.started || points > 0
             ? el("div", { class: "score" }, tally(points, gotPoint), el("span", {}, plural(points, "point")))
@@ -563,7 +688,7 @@ function gamePage(game) {
     return el("div", { class: "game" },
         el("a", { class: "back", href: "#" }, "All challenges"),
         el("div", { class: "game-head" },
-            editable("input", {
+            editable({
                 class: "game-name", "data-key": "game-name", "aria-label": "The challenge",
                 value: game.name, maxlength: 60, required: true,
                 onsave: (name) => save(game.id, { name })
@@ -576,7 +701,7 @@ function gamePage(game) {
                 el("p", {}, nextStep(people, timer)),
                 addForm({
                     key: "new-person", label: "Friend's name", placeholder: "Friend's name",
-                    button: "Add person", maxlength: 30, onadd: (name) => addPerson(game, name)
+                    button: "Add person", maxlength: 60, onadd: (name) => addPerson(game, name)
                 })
             ),
         el("div", { class: "people" }, ...people.map(p => personColumn(game, p, timer, timer.started && top.people.some(t => t.id === p.id)))),
@@ -638,6 +763,7 @@ function render() {
         again.focus({ preventScroll: true });
         if (typeof cursor === "number") again.setSelectionRange(cursor, cursor);
     }
+    fitAll();
 }
 
 addEventListener("hashchange", () => {
