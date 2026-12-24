@@ -216,6 +216,47 @@ function removePerson(game, person) {
     save(game.id, { [`people.${person.id}`]: null });
 }
 
+// Cuts the picture to a small square, so it fits in the database (about 10 KB instead of 5 MB)
+async function shrinkPicture(file) {
+    const SIZE = 192;
+    const url = URL.createObjectURL(file);
+    try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const side = Math.min(image.naturalWidth, image.naturalHeight);
+        const left = (image.naturalWidth - side) / 2;
+        const top = (image.naturalHeight - side) * 0.3;   // a bit above the middle, where faces usually are
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = SIZE;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, SIZE, SIZE);
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(image, left, top, side, side, 0, 0, SIZE, SIZE);
+        return canvas.toDataURL("image/jpeg", 0.82);
+    } finally {
+        URL.revokeObjectURL(url);
+    }
+}
+
+// Opens the "choose a file" window
+let fileInput;
+function choosePicture(game, person) {
+    fileInput = el("input", { type: "file", accept: "image/*" });
+    fileInput.addEventListener("change", async () => {
+        const file = fileInput.files[0];
+        if (!file) return;
+        try {
+            save(game.id, { [`people.${person.id}.photo`]: await shrinkPicture(file) });
+        } catch (error) {
+            console.warn(error);
+            showMessage("That picture couldn't be opened. Try a JPG or PNG.");
+        }
+    });
+    fileInput.click();
+}
+
 function addPrediction(game, person, text) {
     save(game.id, { [`people.${person.id}.predictions.${newId()}`]: { text, hits: 0, addedAt: Date.now() } });
 }
@@ -324,6 +365,12 @@ function tally(points, animateLast) {
     return box;
 }
 
+// The person's picture, or nothing if they don't have one
+function photo(person, className) {
+    if (!person.photo?.startsWith("data:image/")) return null;
+    return el("img", { src: person.photo, alt: "", class: className });
+}
+
 // A text box with a button, used to add games, people and predictions
 function addForm({ key, label, placeholder, button, maxlength, onadd }) {
     const input = el("input", {
@@ -421,6 +468,11 @@ function personColumn(game, person, timer, isTop) {
 
     return el("section", { class: isTop ? "person top-person" : "person" },
         el("div", { class: "person-head" },
+            el("button", {
+                type: "button", class: person.photo ? "picture" : "picture no-picture", "data-key": "photo-" + person.id,
+                "aria-label": `${person.photo ? "Change" : "Add"} picture of ${person.name}`, title: person.photo ? "Change picture" : "Add picture",
+                onclick: () => choosePicture(game, person)
+            }, photo(person, "") ?? "Add picture"),
             editable("input", {
                 class: "person-name", "data-key": "name-" + person.id, "aria-label": "Name",
                 value: person.name, maxlength: 30, required: true,
@@ -494,7 +546,8 @@ function whoDoesIt(top, over) {
     const names = [];
     top.people.forEach((person, i) => {
         if (i > 0) names.push(i === top.people.length - 1 ? " and " : ", ");
-        names.push(el("bdi", {}, person.name));
+        const picture = photo(person, "small-picture");
+        names.push(el("span", { class: "who-name" }, ...(picture ? [picture] : []), el("bdi", {}, person.name)));
     });
     const one = top.people.length === 1;
     const points = plural(top.points, "point");
