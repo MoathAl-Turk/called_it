@@ -11,7 +11,7 @@
     <!-- Both fonts support English and Arabic -->
     <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
     <!-- Change the number after ?v= when you update a file, so browsers don't use the old one -->
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -47,6 +47,20 @@
     </form>
 </dialog>
 
+<dialog id="preview" aria-labelledby="preview-name">
+    <form method="dialog">
+        <div class="preview-head">
+            <h2 id="preview-name" dir="auto"></h2>
+            <button type="submit" class="quiet" autofocus>Close</button>
+        </div>
+        <img id="preview-picture" alt="">
+        <div class="dialog-buttons">
+            <button type="button" id="preview-change">Change picture</button>
+            <button type="button" id="preview-remove" class="quiet">Remove picture</button>
+        </div>
+    </form>
+</dialog>
+
 <dialog id="crop" aria-labelledby="crop-title">
     <form method="dialog">
         <h2 id="crop-title">Move and zoom</h2>
@@ -63,6 +77,6 @@
 
 <script src="firebase-config.js"></script>
 <script src="lake.js?v=2"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
