@@ -243,7 +243,7 @@ async function openPicture(file) {
 const cropper = (() => {
     const VIEW = 300;      // size of the preview
     const CIRCLE = 250;    // size of the circle inside it
-    const SAVED = 192;     // size of the picture that is saved (about 10 KB)
+    const SAVED = 320;     // size of the picture that is saved (about 20 KB)
 
     const dialog = document.getElementById("crop");
     const view = document.getElementById("crop-view");
@@ -333,7 +333,13 @@ const cropper = (() => {
         const c = canvas.getContext("2d");
         c.imageSmoothingQuality = "high";
         c.drawImage(picture, x - size / 2, y - size / 2, size, size, 0, 0, SAVED, SAVED);
-        return canvas.toDataURL("image/jpeg", 0.85);
+        // One challenge can hold about 1 MB, so very detailed pictures get compressed more
+        let result;
+        for (const quality of [0.85, 0.7, 0.5, 0.3]) {
+            result = canvas.toDataURL("image/jpeg", quality);
+            if (result.length < 45000) break;
+        }
+        return result;
     }
 
     return (newPicture) => new Promise(resolve => {
@@ -365,6 +371,28 @@ function choosePicture(game, person) {
     });
     fileInput.click();
 }
+
+// Shows the picture big, with buttons to change or remove it
+function previewPicture(game, person) {
+    const dialog = document.getElementById("preview");
+    document.getElementById("preview-name").textContent = person.name;
+    const image = document.getElementById("preview-picture");
+    image.src = person.photo;
+    image.alt = `Picture of ${person.name}`;
+    document.getElementById("preview-change").onclick = () => {
+        dialog.close();
+        choosePicture(game, person);
+    };
+    document.getElementById("preview-remove").onclick = () => {
+        dialog.close();
+        save(game.id, { [`people.${person.id}.photo`]: null });
+    };
+    dialog.showModal();
+}
+
+document.getElementById("preview").addEventListener("click", (e) => {
+    if (e.target === e.currentTarget) e.currentTarget.close();   // clicked outside the window
+});
 
 function addPrediction(game, person, text) {
     save(game.id, { [`people.${person.id}.predictions.${newId()}`]: { text, hits: 0, addedAt: Date.now() } });
@@ -593,8 +621,8 @@ function personColumn(game, person, timer, isTop) {
         el("div", { class: "person-head" },
             el("button", {
                 type: "button", class: person.photo ? "picture" : "picture no-picture", "data-key": "photo-" + person.id,
-                "aria-label": `${person.photo ? "Change" : "Add"} picture of ${person.name}`, title: person.photo ? "Change picture" : "Add picture",
-                onclick: () => choosePicture(game, person)
+                "aria-label": `${person.photo ? "View" : "Add"} picture of ${person.name}`, title: person.photo ? "View picture" : "Add picture",
+                onclick: () => person.photo ? previewPicture(game, person) : choosePicture(game, person)
             }, photo(person, "") ?? "Add picture"),
             el("div", { class: "person-title" },
                 editable({
