@@ -1,21 +1,26 @@
+/* The colors come from the theme in lake.js. These are the starting ones. */
 :root {
-    --marigold: #ffc72e;
-    --marigold-deep: #f2b30c;
-    --ink: #1c1f4a;
-    --ink-soft: #494c73;
-    --white: #ffffff;
-    --red: #c4161c;
-    --sky: #bfe4ff;
+    --bg: #c8c5c1;
+    --panel: #efedea;
+    --ink: #2f231b;
+    --soft: #5f544b;
+    --strong: #46321f;
+    --onstrong: #f3f0ec;
+    --accent: #84421f;
+    --lit: #e2c6a8;
+    --side: clamp(16px, 4vw, 48px);
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
     margin: 0;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    background: var(--marigold);
+    background: var(--bg);
     color: var(--ink);
     font-family: "Readex Pro", Tahoma, sans-serif;
     line-height: 1.5;
@@ -29,7 +34,18 @@ h1, h2, .logo, .person-name, .game-name, .who {
 
 a { color: inherit; }
 
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* The lake */
+#lake {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100lvh;
+    z-index: -1;
+    pointer-events: none;
+}
 
 /* Header */
 .top {
@@ -37,22 +53,20 @@ a { color: inherit; }
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    padding: 16px clamp(16px, 4vw, 48px);
+    padding: 8px var(--side);
+    background: var(--strong);
+    color: var(--onstrong);
 }
-.logo { font-size: 1.75rem; text-decoration: none; }
-.account { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { font-size: 1.75rem; text-decoration: none; white-space: nowrap; }
+.top-right, .account { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top :focus-visible, .who-bar :focus-visible, .challenges :focus-visible, .support :focus-visible { outline-color: var(--lit); }
 
-.notice {
-    margin: 0;
-    padding: 8px clamp(16px, 4vw, 48px);
-    background: var(--sky);
-    font-size: 0.9rem;
-}
+.notice { margin: 0; padding: 8px var(--side); background: var(--panel); font-size: 0.9rem; }
 
 main { flex: 1; display: flex; flex-direction: column; }
-.loading, .empty { font-size: 1.1rem; max-width: 50ch; }
-.loading { padding: 32px clamp(16px, 4vw, 48px); }
+.empty { font-size: 1.1rem; max-width: 50ch; }
+.loading { align-self: flex-start; margin: 32px var(--side); padding: 12px 20px; border-radius: 10px; background: var(--panel); }
 
 /* Buttons and text boxes */
 button {
@@ -62,12 +76,13 @@ button {
     padding: 8px 18px;
     border: 0;
     border-radius: 8px;
-    background: var(--ink);
-    color: var(--white);
+    background: var(--strong);
+    color: var(--onstrong);
     cursor: pointer;
 }
-button:hover { background: #30346e; }
+button:hover { filter: brightness(1.18); }
 button.big { font-size: 1.15rem; min-height: 56px; padding: 12px 28px; }
+button.did { background: var(--accent); color: #fff; }
 button.quiet {
     background: none;
     color: inherit;
@@ -77,77 +92,73 @@ button.quiet {
     text-decoration: underline;
     text-underline-offset: 3px;
 }
-button.quiet:hover { text-decoration-thickness: 2px; }
+button.quiet:hover { filter: none; text-decoration-thickness: 2px; }
 
-input, textarea {
+input, select {
     font: inherit;
-    color: inherit;
+    color: var(--ink);
     min-width: 0;
-    border: 2px solid var(--ink);
+    min-height: 44px;
+    border: 2px solid var(--strong);
     border-radius: 8px;
     padding: 8px 12px;
-    background: var(--white);
+    background: var(--panel);
 }
-::placeholder { color: #6b6d8c; opacity: 1; }
+input:disabled { opacity: 0.45; }
+input[type="radio"], input[type="checkbox"] { min-height: 0; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+::placeholder { color: var(--soft); opacity: 1; }
 
 .add-form { display: flex; gap: 8px; }
 .add-form input { flex: 1; width: 100%; }
 .add-form button { flex: none; }
 
-/* Welcome */
-.welcome {
+/* The first pages: a wooden sign standing by the lake */
+.by-the-lake {
     flex: 1;
-    display: grid;
-    grid-template-columns: 1.3fr 1fr;
-    gap: 48px;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    width: 100%;
-    max-width: 1100px;
-    margin: 0 auto;
-    padding: 32px clamp(16px, 4vw, 48px) 64px;
+    padding: clamp(20px, 5vh, 56px) 16px 24px;
 }
-.welcome h1 { font-size: clamp(2.8rem, 7vw, 5rem); line-height: 1; margin: 0 0 20px; text-wrap: balance; }
-.welcome p { font-size: 1.15rem; max-width: 46ch; margin: 0 0 28px; }
-.demo h2 { font-size: 2.2rem; margin: 0 0 8px; }
-.demo .bubble p { font-size: 1.35rem; margin: 0 0 14px; }
-
-/* Tally marks */
-.tally { display: flex; flex-wrap: wrap; gap: 6px 10px; min-height: 40px; }
-.tally svg { height: 40px; width: 46px; overflow: visible; }
-.tally path { stroke: var(--red); stroke-width: 5; stroke-linecap: round; fill: none; }
-.tally .new { stroke-dasharray: 1; animation: draw 0.3s ease-out; }
-@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-
-/* Speech bubbles */
-.bubble {
+.sign {
     position: relative;
-    margin-top: 18px;
-    padding: 16px 18px 10px;
-    background: var(--white);
-    border-radius: 22px 22px 22px 4px;
+    width: 100%;
+    max-width: 640px;
+    padding: clamp(20px, 4vw, 36px);
+    background: var(--panel);
+    border-radius: 6px;
+    box-shadow: 0 0 0 6px var(--strong);
 }
-.bubble::before {
+.sign::before, .sign::after {
     content: "";
     position: absolute;
-    left: 24px;
-    top: -11px;
-    border: solid transparent;
-    border-width: 0 16px 12px 0;
-    border-bottom-color: var(--white);
+    z-index: -1;
+    top: 100%;
+    width: 18px;
+    height: clamp(56px, 12vh, 110px);
+    background: var(--strong);
 }
-.bubble p { margin: 0 0 10px; font-size: 1.1rem; overflow-wrap: anywhere; }
-.bubble-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.bubble-actions span { font-size: 0.9rem; color: var(--ink-soft); }
-.bubble-actions .delete { margin-inline-start: auto; color: var(--ink-soft); }
-button.said { background: var(--red); }
-button.said:hover { background: #a01016; }
+.sign::before { left: 14%; }
+.sign::after { right: 14%; }
+.welcome h1 { font-size: clamp(2.4rem, 6vw, 3.7rem); line-height: 1; margin: 0 0 16px; text-wrap: balance; }
+.welcome p { font-size: 1.1rem; margin: 0 0 24px; }
+.hint {
+    margin: auto 0 0;
+    padding: 6px 14px;
+    border-radius: 6px;
+    background: var(--strong);
+    color: var(--onstrong);
+    font-size: 0.95rem;
+}
+
+.still .hint { display: none; }
 
 /* List of games */
-.games { width: 100%; max-width: 720px; margin: 0 auto; padding: 24px 16px 64px; }
-.games h1 { font-size: 3rem; margin: 0 0 16px; }
-.games ul { list-style: none; margin: 32px 0 0; padding: 0; }
-.games li { display: flex; align-items: center; gap: 12px; border-top: 2px solid var(--ink); }
-.games li a { flex: 1; min-width: 0; padding: 14px 0; text-decoration: none; }
+.games h1 { font-size: 2.6rem; margin: 0 0 14px; }
+.games ul { list-style: none; margin: 24px 0 0; padding: 0; }
+.games .empty { margin-bottom: 0; }
+.games li { display: flex; align-items: center; gap: 12px; border-top: 2px solid var(--strong); }
+.games li a { flex: 1; min-width: 0; padding: 12px 0; text-decoration: none; }
 .games li a:hover strong { text-decoration: underline; }
 .games li strong, .games li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .games li strong { font-size: 1.2rem; }
@@ -159,10 +170,10 @@ button.said:hover { background: #a01016; }
     grid-template-columns: 1fr minmax(280px, 380px);
     gap: 4px 32px;
     align-items: end;
-    padding: 0 clamp(16px, 4vw, 48px) 24px;
+    padding: 12px var(--side) 24px;
 }
 .game-head > a { grid-column: 1 / -1; justify-self: start; padding: 8px 0; }
-.game > .empty { padding: 0 clamp(16px, 4vw, 48px); }
+.game > .empty { padding: 0 var(--side); }
 
 /* Names look like headings but you can click and edit them */
 .game-name, .person-name {
@@ -176,53 +187,106 @@ button.said:hover { background: #a01016; }
 }
 .game-name { font-size: clamp(2.2rem, 5vw, 3.2rem); }
 .person-name { font-size: 2rem; }
-.game-name:hover, .person-name:hover { background: var(--marigold-deep); }
-.game-name:focus, .person-name:focus { background: var(--white); border-color: var(--ink); }
+.game-name:hover, .person-name:hover { border-color: var(--soft); }
+.game-name:focus, .person-name:focus { background: var(--panel); border-color: var(--strong); }
 
 .people {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
     gap: 40px 36px;
-    padding: 0 clamp(16px, 4vw, 48px) 48px;
+    padding: 0 var(--side) 48px;
     align-items: start;
 }
 .person { min-width: 0; }
 .person-head { display: flex; align-items: center; gap: 8px; }
-.score { display: flex; justify-content: space-between; align-items: end; gap: 12px; min-height: 44px; }
+.score { display: flex; justify-content: space-between; align-items: end; gap: 12px; min-height: 44px; margin-bottom: 14px; }
 .score > span { white-space: nowrap; }
-.top-person .score > span { font-weight: 600; background: var(--red); color: var(--white); padding: 2px 10px; border-radius: 6px; }
-.person .add-form { margin-top: 18px; }
+.top-person .score > span { font-weight: 600; background: var(--accent); color: #fff; padding: 2px 10px; border-radius: 6px; }
+.person .add-form { margin-top: 14px; }
 
-/* The challenge, always at the bottom */
-.challenge {
+/* Tally marks */
+.tally { display: flex; flex-wrap: wrap; gap: 6px 10px; min-height: 40px; }
+.tally svg { height: 40px; width: 46px; overflow: visible; }
+.tally path { stroke: var(--accent); stroke-width: 5; stroke-linecap: round; fill: none; }
+.tally .new { stroke-dasharray: 1; animation: draw 0.3s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+/* What they'll do */
+.prediction { margin-top: 10px; padding: 14px 16px 10px; background: var(--panel); border-radius: 10px; }
+.prediction p { margin: 0 0 10px; font-size: 1.1rem; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.actions span { font-size: 0.9rem; color: var(--soft); }
+.prediction .delete { margin-inline-start: auto; color: var(--soft); }
+
+/* Who has to do the challenges: stays on screen until you reach the challenges */
+.who-bar {
     position: sticky;
     bottom: 0;
     margin-top: auto;
-    display: grid;
-    grid-template-columns: 1.4fr 1fr;
-    gap: 12px 40px;
+    padding: 14px var(--side) 10px;
+    background: var(--strong);
+    color: var(--lit);
+}
+.who { margin: 0; font-size: clamp(1.4rem, 3vw, 2.1rem); overflow-wrap: anywhere; }
+
+/* Challenges */
+.challenges { padding: 6px var(--side) 32px; background: var(--strong); color: var(--onstrong); }
+.challenges h2 { font-size: 1.4rem; margin: 0 0 10px; }
+.challenge-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; max-width: 900px; }
+.challenge-form button, .challenges .actions button:not(.quiet) { background: var(--lit); color: var(--strong); }
+.how-long { display: flex; gap: 8px; }
+.how-long input { width: 76px; }
+.how-long select { flex: 1; }
+.none-yet { margin: 14px 0 0; }
+.challenges ul { list-style: none; margin: 18px 0 0; padding: 0; }
+.challenges li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     align-items: center;
-    padding: 16px clamp(16px, 4vw, 48px) 20px;
-    background: var(--ink);
-    color: var(--white);
+    gap: 8px 32px;
+    padding: 14px 0;
+    border-top: 1px solid var(--lit);
 }
-.challenge label { display: block; font-size: 0.95rem; color: var(--sky); }
-.challenge textarea {
-    width: 100%;
-    display: block;
-    resize: none;
-    field-sizing: content;
-    max-height: 5.5em;
-    padding: 4px 0;
-    font-size: 1.2rem;
-    background: none;
+.challenges li > div:first-child { flex: 1 1 320px; min-width: 0; }
+.challenge-name { margin: 0; font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
+.challenge-status { margin: 2px 0 0; overflow-wrap: anywhere; }
+.challenge-status strong { color: var(--lit); }
+.clock { font-variant-numeric: tabular-nums; }
+.time-up .challenge-status strong { background: var(--lit); color: var(--strong); padding: 1px 8px; border-radius: 5px; }
+.done .challenge-name { text-decoration: line-through; font-weight: 400; }
+
+/* Help and support */
+.support {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 24px;
+    padding: 14px var(--side);
+    background: var(--panel);
+    font-size: 0.95rem;
+}
+.support a { padding: 2px 0; }
+
+/* Settings */
+dialog {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 24px;
     border: 0;
-    border-bottom: 2px solid var(--sky);
-    border-radius: 0;
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--ink);
+    box-shadow: 0 0 0 6px var(--strong);
 }
-.challenge textarea::placeholder { color: #b9bbd6; }
-.challenge :focus-visible { outline-color: var(--marigold); }
-.who { margin: 0; font-size: clamp(1.5rem, 3vw, 2.2rem); color: var(--marigold); overflow-wrap: anywhere; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+dialog h2 { font-size: 2rem; margin: 0 0 12px; }
+fieldset { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
+#theme-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; }
+#theme-list label, .switch { display: flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.sample { flex: none; width: 54px; height: 40px; border-radius: 6px; }
+.switch { margin-bottom: 16px; }
 
 /* Error messages */
 .message {
@@ -234,17 +298,17 @@ button.said:hover { background: #a01016; }
     max-width: calc(100vw - 32px);
     margin: 0;
     padding: 12px 20px;
-    background: var(--white);
-    border: 2px solid var(--red);
+    background: var(--panel);
+    border: 2px solid var(--accent);
     border-radius: 8px;
     z-index: 10;
 }
 
 /* Phones */
 @media (max-width: 720px) {
-    .welcome { grid-template-columns: 1fr; gap: 40px; align-content: start; }
     .game-head { grid-template-columns: 1fr; }
-    .challenge { grid-template-columns: 1fr; padding-top: 12px; padding-bottom: 14px; gap: 8px; }
+    .challenge-form { grid-template-columns: 1fr; }
+    .account span { max-width: 26vw; }
 }
 
 @media (prefers-reduced-motion: reduce) {
