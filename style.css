@@ -60,12 +60,11 @@ a { color: inherit; }
 .logo { font-size: 1.75rem; text-decoration: none; white-space: nowrap; }
 .top-right, .account { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.top :focus-visible, .who-bar :focus-visible, .challenges :focus-visible, .support :focus-visible { outline-color: var(--lit); }
+.top :focus-visible, .who-bar :focus-visible { outline-color: var(--lit); }
 
 .notice { margin: 0; padding: 8px var(--side); background: var(--panel); font-size: 0.9rem; }
 
 main { flex: 1; display: flex; flex-direction: column; }
-.empty { font-size: 1.1rem; max-width: 50ch; }
 .loading { align-self: flex-start; margin: 32px var(--side); padding: 12px 20px; border-radius: 10px; background: var(--panel); }
 
 /* Buttons and text boxes */
@@ -154,26 +153,44 @@ input[type="radio"], input[type="checkbox"] { min-height: 0; width: 20px; height
 .still .hint { display: none; }
 
 /* List of games */
-.games h1 { font-size: 2.6rem; margin: 0 0 14px; }
+.games h1 { font-size: 2.6rem; margin: 0 0 10px; }
+.games p { margin: 0 0 18px; }
 .games ul { list-style: none; margin: 24px 0 0; padding: 0; }
-.games .empty { margin-bottom: 0; }
 .games li { display: flex; align-items: center; gap: 12px; border-top: 2px solid var(--strong); }
 .games li a { flex: 1; min-width: 0; padding: 12px 0; text-decoration: none; }
 .games li a:hover strong { text-decoration: underline; }
 .games li strong, .games li span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .games li strong { font-size: 1.2rem; }
+.games li .status span { display: inline; }
 
-/* One game */
+/* One challenge */
 .game { flex: 1; display: flex; flex-direction: column; }
+.back { align-self: flex-start; margin: 14px var(--side) 0; padding: 4px 0; }
 .game-head {
-    display: grid;
-    grid-template-columns: 1fr minmax(280px, 380px);
-    gap: 4px 32px;
-    align-items: end;
-    padding: 12px var(--side) 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px 40px;
+    padding: 8px var(--side) 20px;
 }
-.game-head > a { grid-column: 1 / -1; justify-self: start; padding: 8px 0; }
-.game > .empty { padding: 0 var(--side); }
+.game-head .game-name { flex: 1; }
+
+/* The timer, top right */
+.timer { flex: none; width: 280px; padding: 14px 16px; background: var(--panel); border-radius: 10px; }
+.timer label { display: block; font-weight: 600; margin-bottom: 6px; }
+.timer-row { display: flex; gap: 8px; }
+.timer-row select { flex: 1; }
+.timer p { margin: 0; }
+.timer .ends { margin-top: 6px; font-size: 0.95rem; color: var(--soft); }
+.timer .time { font-family: "Lalezar", "Readex Pro", sans-serif; font-size: 2rem; line-height: 1.1; }
+.timer .quiet { padding-left: 0; }
+.timer .time + button { margin-top: 10px; }
+button:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.next { padding: 0 var(--side) 32px; }
+.next p { margin: 0 0 10px; font-size: 1.15rem; }
+.next .add-form { max-width: 460px; }
+.who.result { margin: 0 var(--side) 32px; padding: 18px 22px; border-radius: 10px; background: var(--strong); color: var(--lit); }
 
 /* Names look like headings but you can click and edit them */
 .game-name, .person-name {
@@ -218,43 +235,22 @@ input[type="radio"], input[type="checkbox"] { min-height: 0; width: 20px; height
 .actions span { font-size: 0.9rem; color: var(--soft); }
 .prediction .delete { margin-inline-start: auto; color: var(--soft); }
 
-/* Who has to do the challenges: stays on screen until you reach the challenges */
+.waiting { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 16px; }
+.waiting p { margin: 0; flex: 1; min-width: 0; }
+.waiting .actions { flex: none; min-height: 44px; }
+
+/* Who has to do it right now: always on screen */
 .who-bar {
     position: sticky;
     bottom: 0;
     margin-top: auto;
-    padding: 14px var(--side) 10px;
+    padding: 16px var(--side);
     background: var(--strong);
     color: var(--lit);
 }
 .who { margin: 0; font-size: clamp(1.4rem, 3vw, 2.1rem); overflow-wrap: anywhere; }
 
-/* Challenges */
-.challenges { padding: 6px var(--side) 32px; background: var(--strong); color: var(--onstrong); }
-.challenges h2 { font-size: 1.4rem; margin: 0 0 10px; }
-.challenge-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; max-width: 900px; }
-.challenge-form button, .challenges .actions button:not(.quiet) { background: var(--lit); color: var(--strong); }
-.how-long { display: flex; gap: 8px; }
-.how-long input { width: 76px; }
-.how-long select { flex: 1; }
-.none-yet { margin: 14px 0 0; }
-.challenges ul { list-style: none; margin: 18px 0 0; padding: 0; }
-.challenges li {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px 32px;
-    padding: 14px 0;
-    border-top: 1px solid var(--lit);
-}
-.challenges li > div:first-child { flex: 1 1 320px; min-width: 0; }
-.challenge-name { margin: 0; font-size: 1.2rem; font-weight: 600; overflow-wrap: anywhere; }
-.challenge-status { margin: 2px 0 0; overflow-wrap: anywhere; }
-.challenge-status strong { color: var(--lit); }
 .clock { font-variant-numeric: tabular-nums; }
-.time-up .challenge-status strong { background: var(--lit); color: var(--strong); padding: 1px 8px; border-radius: 5px; }
-.done .challenge-name { text-decoration: line-through; font-weight: 400; }
 
 /* Help and support */
 .support {
@@ -306,8 +302,10 @@ legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
 
 /* Phones */
 @media (max-width: 720px) {
-    .game-head { grid-template-columns: 1fr; }
-    .challenge-form { grid-template-columns: 1fr; }
+    .games .add-form { flex-direction: column; }
+    .game-head { flex-direction: column; }
+    .game-head .game-name { flex: none; }
+    .timer { width: 100%; }
     .account span { max-width: 26vw; }
 }
 
