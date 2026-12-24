@@ -4,27 +4,53 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Called It</title>
-    <meta name="description" content="Predict what your friends will say. Whoever is the most predictable does the challenge.">
+    <meta name="description" content="Predict what your friends will do. Whoever is the most predictable does the challenge.">
+    <meta name="theme-color" content="#c8c5c1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- Both fonts support English and Arabic -->
     <link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <!-- Change the number after ?v= when you update a file, so browsers don't use the old one -->
+    <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 
+<canvas id="lake" aria-hidden="true" hidden></canvas>
+
 <header class="top">
     <a class="logo" href="#">Called it</a>
-    <div class="account" id="account"></div>
+    <div class="top-right">
+        <div class="account" id="account"></div>
+        <button type="button" class="quiet" id="open-settings">Settings</button>
+    </div>
 </header>
 
 <p class="notice" id="test-notice" hidden>Test mode: games are saved only in this browser. Add your Firebase config to turn on Google sign-in.</p>
 
 <main id="page"><p class="loading">Loading…</p></main>
 
+<footer class="support">
+    <strong>Help and support</strong>
+    <a href="mailto:moathalturk25@gmail.com">moathalturk25@gmail.com</a>
+    <a href="https://www.instagram.com/moathturkk/" target="_blank" rel="noopener">Instagram: @moathturkk</a>
+</footer>
+
+<dialog id="settings" aria-labelledby="settings-title">
+    <form method="dialog">
+        <h2 id="settings-title">Settings</h2>
+        <fieldset>
+            <legend>Theme</legend>
+            <div id="theme-list"></div>
+        </fieldset>
+        <label class="switch"><input type="checkbox" id="motion"> Moving background</label>
+        <button type="submit">Close</button>
+    </form>
+</dialog>
+
 <p class="message" id="message" role="status" hidden></p>
 
 <script src="firebase-config.js"></script>
-<script src="app.js"></script>
+<script src="lake.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
